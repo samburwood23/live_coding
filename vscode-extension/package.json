@@ -2,7 +2,7 @@
   "name": "algorave-kit",
   "displayName": "Algorave Kit: Strudel + Tidal live coding",
   "description": "Live code Strudel and TidalCycles from VS Code: eval with Ctrl+Enter, live pattern highlighting, pianoroll and Hydra visuals, a projector view and your kit's patterns in the sidebar.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "samburwood23",
   "license": "MIT",
   "repository": {
@@ -192,6 +192,12 @@
         "title": "Drop (build, snare roll, drop on the line)",
         "category": "Algorave",
         "icon": "$(arrow-down)"
+      },
+      {
+        "command": "algorave.visuals.nextBackdrop",
+        "title": "Next Backdrop (rave visuals)",
+        "category": "Algorave",
+        "icon": "$(color-mode)"
       },
       {
         "command": "algorave.mute",
@@ -416,6 +422,11 @@
         "command": "algorave.drop",
         "key": "ctrl+alt+d",
         "mac": "cmd+alt+d"
+      },
+      {
+        "command": "algorave.visuals.nextBackdrop",
+        "key": "ctrl+alt+g",
+        "mac": "cmd+alt+g"
       },
       {
         "command": "algorave.mute",
@@ -739,6 +750,21 @@
           "type": "boolean",
           "default": true,
           "description": "Outline the mini-notation steps in your editor as they play."
+        },
+        "algorave.visuals.backdrop": {
+          "type": "string",
+          "enum": [
+            "rave",
+            "pattern",
+            "off"
+          ],
+          "default": "rave",
+          "enumDescriptions": [
+            "The kit's rave backdrops: neon, beat-synced to the kicks actually playing, picked to suit the music (Ctrl+Alt+G for the next one)",
+            "Each pattern's own Hydra code",
+            "No Hydra backdrop: just the notes"
+          ],
+          "markdownDescription": "What the visuals panel draws behind the notes."
         },
         "algorave.strudel.openPatternIn": {
           "type": "string",

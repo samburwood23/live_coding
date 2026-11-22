@@ -10,6 +10,7 @@ export type FromWebview =
   | { type: 'log'; message: string; level?: string }
   | { type: 'audioBlocked'; blocked: boolean }
   | { type: 'notice'; message: string }
+  | { type: 'backdrop'; look: string }
   | { type: 'queued'; id: number; at: number | null; every?: number; landed?: number }
   | { type: 'drop'; start: number; land: number }
   | { type: 'clock'; cycle: number; cps?: number }
@@ -34,6 +35,7 @@ export type ToWebview =
   | { type: 'stop' }
   | { type: 'projector'; on: boolean; fontSize: number }
   | { type: 'highlight'; on: boolean }
+  | { type: 'backdrop'; mode: string; next?: boolean; look?: string | null }
   | { type: 'superseded' }
   | { type: 'diagnose' }
   | { type: 'evalAt'; id: number; code: string; every: number }

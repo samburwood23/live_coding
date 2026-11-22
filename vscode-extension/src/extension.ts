@@ -305,6 +305,10 @@ export function activate(ctx: vscode.ExtensionContext) {
       switch (m.type) {
         case 'ready':
           engine().post({ type: 'highlight', on: cfg().get('strudel.highlight', true) });
+          engine().post({ type: 'backdrop', mode: cfg().get('visuals.backdrop', 'rave') });
+          break;
+        case 'backdrop':
+          vscode.window.setStatusBarMessage(`$(color-mode) Backdrop: ${m.look}`, 3000);
           break;
         case 'haps':
           applyHaps(m.id, m.ranges);
@@ -637,6 +641,14 @@ export function activate(ctx: vscode.ExtensionContext) {
     if (!ed) return;
     if (isTidal(ed)) return evalTidal(ed, false);
     evalStrudel(ed, true);
+  });
+  reg('algorave.visuals.nextBackdrop', async () => {
+    if (cfg().get('visuals.backdrop', 'rave') !== 'rave') {
+      const pick = await vscode.window.showInformationMessage('Backdrops are switched off (algorave.visuals.backdrop). Use the rave backdrops?', 'Use them');
+      if (!pick) return;
+      await cfg().update('visuals.backdrop', 'rave', vscode.ConfigurationTarget.Global);
+    }
+    engine().post({ type: 'backdrop', mode: 'rave', next: true });
   });
   reg('algorave.drop', () => {
     if (!strudelState.started) {
@@ -1258,6 +1270,9 @@ export function activate(ctx: vscode.ExtensionContext) {
         clearHighlights();
         strudelState = { started: false, cps: undefined, error: undefined, audioBlocked: false };
         renderStrudelItem();
+      }
+      if (e.affectsConfiguration('algorave.visuals.backdrop')) {
+        engine().post({ type: 'backdrop', mode: cfg().get('visuals.backdrop', 'rave'), look: null });
       }
       if (e.affectsConfiguration('algorave.strudel.highlight')) {
         const on = cfg().get('strudel.highlight', true);

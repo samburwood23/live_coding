@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.8.0
+- Rave backdrops in the visuals panel: seven neon Hydra looks (checkerboard, tunnel, lasers, VHS, acid,
+  glitch, sunburst) that flash on the kicks actually playing, jump on the other hits and change colour
+  each bar, under CRT scanlines. The look is picked from the code; **Next Backdrop** (Ctrl+Alt+G) flips
+  through them. `algorave.visuals.backdrop`: `rave` (default), `pattern` (each pattern's own Hydra) or `off`.
+- Neon HUD showing the BPM and the backdrop.
+
 ## 0.7.0
 - Removed the Claude integration: the Anthropic API option, the API key command and Connect Claude Code.
   The co-performer runs on GitHub Copilot only; commands and settings are now `algorave.ai.*`.

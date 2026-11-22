@@ -15,6 +15,7 @@ visuals beside the code and a mode for playing out.
 | `Ctrl+Alt+H` | Hush from anywhere | Hush from anywhere |
 | `Ctrl+Alt+P` | Performance mode on / off | Performance mode on / off |
 | `Ctrl+Alt+V` | Projector view on / off | n/a |
+| `Ctrl+Alt+G` | Next rave backdrop | n/a |
 
 **Strudel** plays inside VS Code, in a panel that opens beside your code. If the panel has no
 sound or no graphics on your machine, run **Algorave: Test Sound & Graphics in VS Code**: it plays a
@@ -40,6 +41,15 @@ opens the visuals. Turning it off puts your font settings back.
 
 If the panel has no WebGL, Hydra patterns still play: the music runs and the Hydra part is skipped,
 with a note in the status bar.
+
+**Rave backdrops.** By default the panel draws its own backdrop behind the notes, in place of
+each pattern's Hydra code: neon checkerboards, tunnels, lasers, a worn VHS, acid yellow, glitchy
+pixels or a sunburst, with CRT scanlines over the top. They follow the music as it plays: they flash
+on the kicks that are actually sounding, jump on the other hits and change colour each bar. The look
+is picked to suit the code (breaks get the VHS, acid lines get acid yellow, hoovers get lasers,
+gabba gets the sunburst...) and `Ctrl+Alt+G` flips to the next one. The status bar and the panel's
+corner show which one is on. Set `algorave.visuals.backdrop` to `pattern` for each pattern's own
+Hydra visuals, or `off` for the notes alone.
 
 **Projector view** shows the code that's playing over the visuals, with the steps lighting up, like
 the kit's ⛶ Projector button. *Algorave: Put Visuals on the Projector Screen* moves the panel into
@@ -111,7 +121,7 @@ replaces it). Switch it off with `algorave.agent.mcp`.
 
 ## First run
 
-1. Install the prebuilt package in this folder: `code --install-extension vscode-extension/algorave-kit-0.7.0.vsix`
+1. Install the prebuilt package in this folder: `code --install-extension vscode-extension/algorave-kit-0.8.0.vsix`
    (or build it yourself, see *Develop*)
 2. Open your `live_coding` folder. The sidebar finds `patterns.js` and `tidal/` by itself
    (or set `algorave.kitPath`).
@@ -132,6 +142,7 @@ You need internet for Strudel the first time a session loads samples, same as th
 | `algorave.ai.copilotModel` | (Copilot's default) | Model for Ask and Jam |
 | `algorave.ai.jamEveryBars` / `jamMaxChanges` | `16` / `24` | Jam timing and limit |
 | `algorave.agent.mcp` / `agent.port` | `true` / `47130` | The MCP server for Copilot's agent mode |
+| `algorave.visuals.backdrop` | `rave` | `rave` backdrops, each pattern's own Hydra (`pattern`), or none (`off`) |
 | `algorave.strudel.engine` | `panel` | `panel` inside VS Code, or a `browser` tab |
 | `algorave.strudel.replUrl` | unpkg `@strudel/repl@1.3.0` | Pin the Strudel version |
 | `algorave.strudel.highlight` | `true` | Outline playing steps in the editor |

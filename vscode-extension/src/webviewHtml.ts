@@ -63,9 +63,19 @@ export function strudelHtml(opts: {
   #gone { position: fixed; inset: 0; z-index: 20; display: none; place-items: center; background: #000; color: #888;
     font: 16px system-ui, sans-serif; text-align: center; }
   body.superseded #gone { display: grid; }
+  /* Rave mode: CRT scanlines and a vignette over the visuals, a neon HUD */
+  body.rave::after { content: ''; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      repeating-linear-gradient(0deg, rgba(0,0,0,.28) 0 1px, transparent 1px 3px),
+      radial-gradient(ellipse at center, transparent 55%, rgba(0,0,0,.65) 100%); }
+  body.rave #hud { color: #fff; background: rgba(0,0,0,.75); border: 1px solid #ff2bd6; border-radius: 3px;
+    font-weight: 700; letter-spacing: .08em; text-transform: uppercase;
+    text-shadow: 0 0 6px #ff2bd6, 0 0 12px #ff2bd6; box-shadow: 0 0 8px rgba(255,43,214,.5); }
+  body.rave #hud.err { color: #ffd0d0; border-color: #ff3131; text-shadow: 0 0 6px #ff3131; }
+  body.rave #editor-host .cm-content { text-shadow: 0 0 6px #000, 0 0 2px #000, 0 0 10px rgba(255,43,214,.35); }
 </style>
 </head>
-<body class="${opts.browser ? 'browser' : ''}">
+<body class="${opts.browser ? 'browser' : ''} rave">
   <div id="gone">This engine was replaced by a newer tab.<br>You can close this one.</div>
   <button id="fs" title="Fullscreen (F)">⛶ Fullscreen</button>
   <div id="idle">Strudel engine ready.<br>Press <b>Ctrl+Enter</b> in a <code>.strudel</code> file to play.</div>
@@ -206,6 +216,122 @@ export function strudelHtml(opts: {
       hydraStubbed = null;
     }
 
+    // ---- Rave backdrops ----------------------------------------------------------
+    // With algorave.visuals.backdrop = "rave", the panel draws its own Hydra backdrop
+    // behind every pattern (in place of the pattern's own). The backdrops follow the
+    // music: they flash on the kicks actually playing, jump on the other hits and
+    // change colour each bar. The look is picked from the code (breaks, acid, hoovers,
+    // gabba...) and "Algorave: Next Backdrop" flips through them.
+    let backdropMode = 'rave';
+    let lookOverride = null;
+    let currentLook = null;
+    let lastCode = '';
+    const KICK = /^(bd|kick|hardkick|gabba\\w*|909|808bd|bombo|clubkick|popkick|reverbkick|kicklinn)$/i;
+    let lastKick = -1e9;
+    let lastHit = -1e9;
+    function noteHaps(haps, time) {
+      for (const h of haps) {
+        if (!h.whole) continue;
+        const b = Number(h.whole.begin);
+        if (b > time) continue;
+        const v = h.value || {};
+        const name = String(v.s ?? v.sound ?? '').split(':')[0];
+        if (KICK.test(name)) { if (b > lastKick) lastKick = b; }
+        if (b > lastHit) lastHit = b;
+      }
+    }
+    // envelopes in 0..1: 1 on the hit, fading over a fraction of a second
+    const fade = (from, perSecond) => {
+      if (!sched()?.started) return 0;
+      const dt = (nowCycle() - from) / (cps() || 0.5);
+      return dt < 0 ? 0 : Math.exp(-dt * perSecond);
+    };
+    const kick = () => fade(lastKick, 7);
+    const hit = () => fade(lastHit, 14);
+    const bar = () => Math.floor(nowCycle());
+    const lvl = (base = 0.32) => () => base + (1 - base) * kick();
+
+    const NEON = { magenta: [1, 0, 0.8], cyan: [0, 0.9, 1], green: [0.25, 1, 0.1], yellow: [1, 0.9, 0], orange: [1, 0.4, 0], purple: [0.6, 0.1, 1], red: [1, 0.08, 0.2], pink: [1, 0.3, 0.75] };
+    // colour a on odd bars, b on even bars, scaled by the kick
+    const pal = (a, b, base) => { const l = lvl(base); return [0, 1, 2].map((i) => () => (bar() % 2 ? b[i] : a[i]) * l()); };
+    const dim = (base) => { const l = lvl(base); return [l, l, l]; };
+
+    const LOOKS = {
+      // a warped checkerboard, like a 90s flyer
+      checker: () => osc(14, 0, 0).thresh(0.5, 0)
+        .diff(osc(14, 0, 0).rotate(Math.PI / 2).thresh(0.5, 0))
+        .modulateScale(osc(2, 0.05), 0.5)
+        .rotate(() => time * 0.04)
+        .color(...pal(NEON.magenta, NEON.cyan, 0.3))
+        .out(),
+      // squares streaming inwards, a new ring on every kick
+      tunnel: () => shape(4, 0.9, 0.003).diff(shape(4, 0.84, 0.003))
+        .scale(() => 1 + kick() * 0.12)
+        .color(...pal(NEON.cyan, NEON.magenta, 0.35))
+        .add(src(o0).scale(0.95).rotate(0.004).color(0.85, 0.7, 0.92), 0.82)
+        .out(),
+      // laser beams fanning out from the middle
+      lasers: () => osc(16, 0.06, 0).thresh(0.82, 0.02)
+        .rotate(Math.PI / 2).kaleid(14)     // horizontal lines, folded into rays
+        .rotate(() => time * 0.15)
+        .color(...pal(NEON.green, NEON.magenta, 0.35))
+        .add(src(o0).scale(1.01).color(0.5, 0.5, 0.5), 0.55)
+        .out(),
+      // a worn VHS of a rave flyer: flat colours, tape wobble, scanlines; jumps on the hits
+      vhs: () => osc(5, 0.06, 1.4).saturate(1.4).posterize(3, 0.8)
+        .modulate(noise(2.5, 0.15), 0.25)
+        .scrollX(() => hit() * 0.03)
+        .mult(osc(160, 0, 0).thresh(0.2, 0).add(solid(0.35, 0.35, 0.35)))
+        .mult(solid(...dim(0.3)))
+        .out(),
+      // acid yellow and black, spinning, zooming on the kick
+      acid: () => osc(14, 0.06, 0).thresh(0.5, 0)
+        .kaleid(6)
+        .rotate(() => time * 0.12)
+        .scale(() => 0.9 + kick() * 0.25)
+        .color(...pal(NEON.yellow, NEON.yellow, 0.3))
+        .out(),
+      // pixels that break up on the hits
+      glitch: () => noise(6, 0.4).thresh(0.25, 0)
+        .pixelate(() => 16 + hit() * 48, () => 9 + hit() * 27)
+        .color(...NEON.red)
+        .add(osc(50, 0.2, 0).thresh(0.9, 0).color(...NEON.cyan), 0.5)
+        .mult(solid(...dim(0.3)))
+        .out(),
+      // a spinning sunburst, pumping on the kick
+      sunburst: () => osc(40, 0.08, 0).thresh(0.5, 0).rotate(Math.PI / 2).kaleid(24)
+        .color(...NEON.pink)
+        .add(shape(64, 0.18, 0.02).color(...NEON.yellow), 1)
+        .rotate(() => time * 0.1)
+        .scale(() => 0.95 + kick() * 0.15)
+        .mult(solid(...dim(0.22)))
+        .out(),
+    };
+    const LOOK_NAMES = Object.keys(LOOKS);
+    function pickLook(code) {
+      if (/gabba|hardkick|happy|hardcore/i.test(code)) return 'sunburst';
+      if (/drill|glitch|striate|\\.crush|\\.coarse/i.test(code)) return 'glitch';
+      if (/breaks\\d*|amen|jungbass|jungle|"brk/i.test(code)) return 'vhs';
+      if (/acid|303/i.test(code) || (/sawtooth/.test(code) && /lpq\\((1\\d|[2-9]\\d)/.test(code))) return 'acid';
+      if (/hoover|siren|reese/i.test(code)) return 'lasers';
+      if ((cps() || 0) >= 0.68) return 'checker';
+      return 'tunnel';
+    }
+    async function applyBackdrop(code) {
+      if (backdropMode !== 'rave' || !hasWebGL) return;
+      if (!globalThis.initHydra) return;
+      try {
+        await globalThis.initHydra();
+        currentLook = lookOverride || pickLook(code);
+        LOOKS[currentLook]();
+        // a pattern that fed Strudel's canvas into Hydra hid it: the notes go back on top
+        document.getElementById('test-canvas')?.style.removeProperty('display');
+        post({ type: 'backdrop', look: currentLook });
+      } catch (e) {
+        post({ type: 'log', message: 'backdrop: ' + (e && e.message || e), level: 'warning' });
+      }
+    }
+
     // ---- Self-test: can this window make sound and draw? ---------------------
     async function diagnose() {
       const out = { type: 'diagnosis', webgl: hasWebGL, userAgent: navigator.userAgent };
@@ -270,6 +396,7 @@ export function strudelHtml(opts: {
       const origHighlight = ed.highlight.bind(ed);
       ed.highlight = (haps, time) => {
         try { origHighlight(haps, time); } catch { /* stale positions: skip this frame */ }
+        try { noteHaps(haps, time); } catch {}
         if (!highlightOn) return;
         const now = performance.now();
         if (now - lastPost < 33) return; // ~30 fps is plenty
@@ -297,7 +424,7 @@ export function strudelHtml(opts: {
         const err = s.error ? String(s.error.message || s.error) : undefined;
         post({ type: 'state', started: !!s.started, pending: !!s.pending, error: err, cps: cps() });
         if (err) setHud('⚠ ' + err, true);
-        else setHud(s.started ? '▶ playing · ' + (cps()?.toFixed?.(3) ?? '?') + ' cps' : '■ stopped');
+        else setHud(s.started ? '▶ ' + Math.round((cps() || 0) * 240) + ' BPM' + (backdropMode === 'rave' && currentLook ? ' · ' + currentLook : '') : '■ stopped');
         if (wasStarted && !s.started) { lastSent = ''; post({ type: 'haps', id: evalId, ranges: [] }); }
       });
 
@@ -317,7 +444,7 @@ export function strudelHtml(opts: {
       evalId = id;
       lastSent = '';
       // Hydra keeps drawing until it's cleared, so clear it when the new code doesn't use it
-      if (!/initHydra/.test(code)) { try { globalThis.clearHydra?.(); } catch {} unstubHydra(); }
+      if (!/initHydra/.test(code) && backdropMode !== 'rave') { try { globalThis.clearHydra?.(); } catch {} unstubHydra(); }
       try { await ed.prebaked; } catch {}
       guardHydra();
       cacheHydra();
@@ -337,8 +464,11 @@ export function strudelHtml(opts: {
         sched().setCps(cpsBefore);
       }
       const err = lastState.error ? String(lastState.error.message || lastState.error) : undefined;
+      lastCode = code;
+      if (!err && backdropMode === 'rave') await applyBackdrop(code);
+      if (!err && backdropMode === 'off') { try { globalThis.clearHydra?.(); } catch {} }
       post({ type: 'evaluated', id, ok: !err, error: err, cps: cps() });
-      if (!err) setHud('▶ playing · ' + (cps()?.toFixed?.(3) ?? '?') + ' cps');
+      if (!err) setHud('▶ ' + Math.round((cps() || 0) * 240) + ' BPM' + (backdropMode === 'rave' && currentLook ? ' · ' + currentLook : ''));
       setTimeout(checkAudio, 300);
       return { ok: !err, stashed };
     }
@@ -549,6 +679,22 @@ export function strudelHtml(opts: {
       } else if (m.type === 'diagnose') {
         try { await ed.prebaked; } catch {}
         diagnose();
+      } else if (m.type === 'backdrop') {
+        const was = backdropMode;
+        backdropMode = m.mode || 'rave';
+        document.body.classList.toggle('rave', backdropMode === 'rave');
+        if (m.next) {
+          const i = LOOK_NAMES.indexOf(currentLook);
+          lookOverride = LOOK_NAMES[(i + 1) % LOOK_NAMES.length];
+        } else if ('look' in m) lookOverride = m.look || null;
+        if (sched()?.started) {
+          if (backdropMode === 'rave') await applyBackdrop(lastCode);
+          else if (was === 'rave') {
+            // back to the pattern's own visuals: run its code again
+            try { globalThis.clearHydra?.(); } catch {}
+            if (backdropMode === 'pattern' && /initHydra/.test(lastCode)) await run(ed, evalId, lastCode, false);
+          }
+        }
       } else if (m.type === 'highlight') {
         highlightOn = !!m.on;
         if (!highlightOn) post({ type: 'haps', id: evalId, ranges: [] });
